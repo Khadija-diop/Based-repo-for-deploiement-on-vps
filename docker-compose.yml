@@ -1,0 +1,56 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Copie .env.example vers .env}
+      POSTGRES_DB: app
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d app"]
+      interval: 3s
+      timeout: 3s
+      retries: 10
+
+  adminer:
+    image: adminer
+    ports:
+      # Accessible uniquement depuis la machine (tunnel SSH sur un VPS)
+      - "127.0.0.1:8080:8080"
+    environment:
+      ADMINER_DEFAULT_SERVER: db
+    depends_on:
+      db:
+        condition: service_healthy
+
+  api:
+    build: .
+    expose:
+      - "3000"
+    environment:
+      DB_HOST: db
+      DB_PORT: 5432
+      DB_USER: postgres
+      DB_PASSWORD: ${DB_PASSWORD:?Copie .env.example vers .env}
+      DB_NAME: app
+      PORT: 3000
+      JWT_SECRET: ${JWT_SECRET:?Copie .env.example vers .env}
+      SEED_ADMIN_PASSWORD: ${SEED_ADMIN_PASSWORD:?Copie .env.example vers .env}
+      SEED_USER_PASSWORD: ${SEED_USER_PASSWORD:?Copie .env.example vers .env}
+    depends_on:
+      db:
+        condition: service_healthy
+
+  nginx:
+    image: nginx:1.27-alpine
+    ports:
+      # Local uniquement : sur un VPS c'est le Nginx de l'hôte (SSL) qui expose l'app
+      - "127.0.0.1:7700:80"
+    volumes:
+      - ./default.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      - api
+
+volumes:
+  pgdata:
