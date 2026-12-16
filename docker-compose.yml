@@ -1,6 +1,7 @@
 services:
   db:
     image: postgres:16-alpine
+    restart: unless-stopped
     environment:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: ${DB_PASSWORD:?Copie .env.example vers .env}
@@ -26,6 +27,7 @@ services:
 
   api:
     build: .
+    restart: unless-stopped
     expose:
       - "3000"
     environment:
@@ -44,6 +46,7 @@ services:
 
   nginx:
     image: nginx:1.27-alpine
+    restart: unless-stopped
     ports:
       # Local uniquement : sur un VPS c'est le Nginx de l'hôte (SSL) qui expose l'app
       - "127.0.0.1:7700:80"
