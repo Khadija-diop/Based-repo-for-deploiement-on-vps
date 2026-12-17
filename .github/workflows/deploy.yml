@@ -1,0 +1,51 @@
+name: Déploiement
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# Le workflow n'utilise pas le jeton GitHub : aucun droit n'est accordé
+permissions: {}
+
+# Un seul déploiement à la fois : le suivant attend la fin de celui en cours
+concurrency:
+  group: production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Déployer sur le VPS
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      # ssh-action ne lit pas known_hosts et attend l'empreinte de la clé ECDSA du serveur
+      - name: Configurer les hôtes connus
+        id: ssh
+        env:
+          SSH_KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
+        run: |
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "$SSH_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          fingerprint=$(ssh-keygen -lf ~/.ssh/known_hosts | awk '/ECDSA/ {print $2; exit}')
+          if [ -z "$fingerprint" ]; then
+            echo "::error::SSH_KNOWN_HOSTS ne contient pas la clé ECDSA du serveur"
+            exit 1
+          fi
+          echo "fingerprint=$fingerprint" >> "$GITHUB_OUTPUT"
+
+      # Version figée par son commit : un tag peut être déplacé, pas un commit
+      - name: Lancer deploy.sh sur le VPS
+        uses: appleboy/ssh-action@0ff4204d59e8e51228ff73bce53f80d53301dee2 # v1.2.5
+        with:
+          host: ${{ secrets.SSH_HOST }}
+          port: ${{ secrets.SSH_PORT }}
+          username: ${{ secrets.SSH_USER }}
+          key: ${{ secrets.SSH_PRIVATE_KEY }}
+          fingerprint: ${{ steps.ssh.outputs.fingerprint }}
+          command_timeout: 12m
+          script: |
+            set -e
+            cd "${{ secrets.APP_DIR }}"
+            bash deploy.sh
