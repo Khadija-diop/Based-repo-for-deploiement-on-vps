@@ -1,9 +1,8 @@
 #!/usr/bin/env bash
 #
 # Met à jour l'application depuis la branche main et vérifie qu'elle répond.
-# En cas d'échec, l'ancienne version reste (ou est remise) en ligne.
-#
-# Usage, sur le VPS : bash deploy.sh
+# En cas d'échec, l'ancienne version reste ou est remise en ligne.
+
 
 # -e : arrêt à la première erreur
 # -u : erreur si une variable n'est pas définie
@@ -44,10 +43,11 @@ main() {
     || fail "des fichiers ont été modifiés sur le serveur (voir git status)"
 
   # 2. Mise à jour du code, refusée si l'historique local a divergé
-  local previous
+  local previous target="${1:-origin/main}"
   previous="$(git rev-parse HEAD)"
   git fetch --quiet origin main
-  git merge --quiet --ff-only origin/main || fail "main a divergé de origin/main"
+  git merge-base --is-ancestor "$target" origin/main || fail "$target n'est pas sur origin/main"
+  git merge --quiet --ff-only "$target" || fail "main a divergé de origin/main"
   log "Version : $(git log -1 --format='%h %s')"
 
   # 3. Construction : les containers en ligne tournent encore pendant ce temps
@@ -76,6 +76,6 @@ main() {
   fail "le retour arrière a échoué : intervention manuelle nécessaire"
 }
 
-# Tout est dans main() : bash a lu le script en entier avant que git ne le modifie
+# Tout est dans main() 
 main "$@"
 exit

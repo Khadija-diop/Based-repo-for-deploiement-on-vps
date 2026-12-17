@@ -5,7 +5,7 @@ on:
     branches: [main]
   workflow_dispatch:
 
-# Le workflow n'utilise pas le jeton GitHub : aucun droit n'est accordé
+# Aucun droit par défaut ; seul le job pentest peut lire le code
 permissions: {}
 
 # Un seul déploiement à la fois : le suivant attend la fin de celui en cours
@@ -14,8 +14,16 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  pentest:
+    name: Pentest
+    permissions:
+      contents: read
+    uses: ./.github/workflows/pentest.yml
+
   deploy:
     name: Déployer sur le VPS
+    # Un test en échec bloque le déploiement
+    needs: pentest
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -48,4 +56,4 @@ jobs:
           script: |
             set -e
             cd "${{ secrets.APP_DIR }}"
-            bash deploy.sh
+            bash deploy.sh "${{ github.sha }}"
