@@ -24,7 +24,9 @@ const BOOKS = [
   { title: "Sapiens", author: "Yuval Noah Harari", publishedYear: 2011, category: "Histoire" },
   { title: "Clean Code", author: "Robert C. Martin", publishedYear: 2008, category: "Informatique" },
   { title: "The Phoenix Project", author: "Gene Kim", publishedYear: 2013, category: "Informatique" },
+    { title: "1984", author: "George Orwell", publishedYear: 1949, category: "Science-fiction" },
 ];
+
 
 async function seed() {
   const adminPassword = process.env.SEED_ADMIN_PASSWORD;
