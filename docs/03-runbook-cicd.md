@@ -92,6 +92,18 @@ ssh-keygen -F "[<HOTE>]:<PORT_SSH>" | grep -v '^#' | gh secret set SSH_KNOWN_HOS
 
 `MSYS_NO_PATHCONV=1` empêche Git Bash de transformer le chemin en chemin Windows.
 
+## Validation
+
+Tests réalisés le 17 décembre 2026 avec des pushs sur `main`.
+
+| Test | Workflow | Résultat |
+| --- | --- | --- |
+| Ajout d'un livre dans les données initiales | Vert | Le livre « 1984 » est renvoyé par `/books` |
+| `Dockerfile` volontairement cassé | Rouge | `construction impossible, l'ancienne version reste en ligne` |
+| Annulation de l'erreur avec `git revert` | Vert | L'application répond de nouveau avec le code de `main` |
+
+Captures : [déploiement réussi](screenshots/green.png) et [déploiement bloqué](screenshots/red.png).
+
 ## Exploitation
 
 | Besoin | Action |
@@ -101,6 +113,8 @@ ssh-keygen -F "[<HOTE>]:<PORT_SSH>" | grep -v '^#' | gh secret set SSH_KNOWN_HOS
 | Déployer sans GitHub Actions | Sur le VPS, avec `deploy` : `bash ~/app/deploy.sh` |
 | Connaître la version en ligne | Sur le VPS : `sudo -iu deploy git -C app log --oneline -1` |
 | Annuler un changement | `git revert <COMMIT>`, puis `git push` |
+
+Relancer un ancien workflow déploie toujours le dernier commit de `main`, et non le commit d'origine de ce workflow.
 
 Le retour à l'ancienne version n'annule pas les migrations de base de données déjà appliquées.
 
