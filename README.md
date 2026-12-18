@@ -7,6 +7,7 @@ L'API est déployée sur un VPS. La documentation associée se trouve dans `docs
 - [Configuration du VPS](docs/01-runbook-vps.md)
 - [Déploiement de l'application](docs/02-runbook-deploiement.md)
 - [Déploiement automatique](docs/03-runbook-cicd.md)
+- [Tests de pénétration](docs/04-runbook-pentest.md)
 
 ## Lancer en local
 
@@ -42,5 +43,3 @@ Les données sont conservées dans le volume `pgdata`. Pour repartir de zéro :
 ## Voir les données
 
     docker compose exec db psql -U postgres -d app -c "SELECT email, is_admin FROM users;"
-
-Adminer est disponible sur http://localhost:8080 (serveur `db`, utilisateur `postgres`, base `app`).

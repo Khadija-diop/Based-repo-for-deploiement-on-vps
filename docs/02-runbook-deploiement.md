@@ -27,7 +27,7 @@ PostgreSQL 16 (port 5432)         données dans le volume pgdata
 | `docker-compose.yml` | Définition des conteneurs |
 | `default.conf` | Configuration du Nginx en conteneur |
 | `deploy/nginx-vps.conf` | Configuration du Nginx du VPS |
-| `.env` | Secrets, présent uniquement sur le VPS |
+| `.env` | Secrets, générés sur chaque machine et jamais commités |
 
 ## Choix techniques
 
