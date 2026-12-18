@@ -1,8 +1,7 @@
 # Runbook : déploiement automatique
 
-Ce document décrit la mise à jour automatique du VPS à chaque push sur `main`, sa mise en place et son dépannage. Il complète les runbooks du [VPS](01-runbook-vps.md) et du [déploiement manuel](02-runbook-deploiement.md).
+Ce document décrit la mise à jour automatique du VPS à chaque push sur `main`, sa mise en place et son dépannage. Il complète les runbooks du [VPS](01-runbook-vps.md) et du [déploiement manuel](02-runbook-deploiement.md). Les tests exécutés avant chaque déploiement sont décrits dans le [runbook du pentest](04-runbook-pentest.md).
 
-Le dépôt étant public, l'adresse et le port sont remplacés par `<HOTE>` et `<PORT_SSH>`.
 
 ## Fonctionnement
 
@@ -10,6 +9,7 @@ Le dépôt étant public, l'adresse et le port sont remplacés par `<HOTE>` et `
 push sur main (ou lancement manuel)
    ▼
 GitHub Actions : .github/workflows/deploy.yml
+   │  tests de pénétration : un échec arrête tout ici
    │  connexion SSH avec le compte deploy
    ▼
 VPS : deploy.sh
@@ -23,6 +23,7 @@ VPS : deploy.sh
 | Situation | Version en ligne | Workflow |
 | --- | --- | --- |
 | Tout fonctionne | Nouvelle | Vert |
+| Un test de pénétration échoue | Ancienne, sans coupure | Rouge |
 | La construction échoue | Ancienne, sans coupure | Rouge |
 | L'API ne répond pas | Ancienne, remise en place par le script | Rouge |
 
@@ -44,18 +45,18 @@ VPS : deploy.sh
 
 | Choix | Raison |
 | --- | --- |
-| Action figée sur un commit | `@master` peut changer à tout moment, et un code modifié aurait accès à la clé SSH |
-| `concurrency` | Deux pushs rapprochés ne déploient pas en parallèle |
-| Clé SSH dédiée, avec l'option `restrict` | Révocable sans toucher aux accès des administrateurs, sans tunnel ni terminal interactif |
-| Empreinte du serveur vérifiée | Le workflow refuse de se connecter à un autre serveur. Elle est calculée à partir de `SSH_KNOWN_HOSTS`, car `ssh-action` ne lit pas ce format |
+| `needs: pentest` | Pas de déploiement si un test de sécurité échoue |
+| `deploy.sh "${{ github.sha }}"` | Le VPS reçoit le commit qui vient d'être testé, pas un commit plus récent |
+| `concurrency` | Deux déploiements ne tournent jamais en même temps |
+| Action SSH figée sur un commit | Son code ne peut pas changer sans que l'on s'en aperçoive |
+| Empreinte du serveur vérifiée | Le workflow refuse de se connecter à un autre serveur que le VPS |
+| Clé SSH réservée au déploiement | Elle n'ouvre que le compte `deploy` et se révoque sans toucher aux autres accès |
 
 ## Mise en place
 
 Les commandes s'exécutent sur le poste de l'administrateur, à la racine du projet.
 
 ### 1. Clé de déploiement
-
-La clé n'a pas de passphrase, car le workflow s'exécute sans intervention humaine.
 
 ```bash
 ssh-keygen -t ed25519 -N "" -f ~/.ssh/pixelforge_deploy -C "github-actions"
@@ -79,7 +80,7 @@ ssh -i ~/.ssh/pixelforge_deploy -o IdentitiesOnly=yes -p <PORT_SSH> deploy@<HOTE
 | `SSH_KNOWN_HOSTS` | Clés publiques du serveur, dont la clé ECDSA |
 | `APP_DIR` | `/home/deploy/app` |
 
-Ils se créent dans **Settings → Secrets and variables → Actions**, ou en ligne de commande :
+ **Settings → Secrets and variables → Actions**, ou en ligne de commande :
 
 ```bash
 gh secret set SSH_HOST --body "<HOTE>"
@@ -94,7 +95,7 @@ ssh-keygen -F "[<HOTE>]:<PORT_SSH>" | grep -v '^#' | gh secret set SSH_KNOWN_HOS
 
 ## Validation
 
-Tests réalisés le 17 décembre 2026 avec des pushs sur `main`.
+Tests réalisés avec des pushs sur `main`.
 
 | Test | Workflow | Résultat |
 | --- | --- | --- |
@@ -111,10 +112,9 @@ Captures : [déploiement réussi](screenshots/green.png) et [déploiement bloqu�
 | Déployer | Fusionner une branche dans `main` |
 | Relancer un déploiement | Onglet **Actions** → **Run workflow**, ou `gh workflow run deploy.yml` |
 | Déployer sans GitHub Actions | Sur le VPS, avec `deploy` : `bash ~/app/deploy.sh` |
-| Connaître la version en ligne | Sur le VPS : `sudo -iu deploy git -C app log --oneline -1` |
-| Annuler un changement | `git revert <COMMIT>`, puis `git push` |
 
-Relancer un ancien workflow déploie toujours le dernier commit de `main`, et non le commit d'origine de ce workflow.
+
+Relancer un ancien workflow ne remet pas une ancienne version en ligne : le script ne revient jamais à un commit antérieur.
 
 Le retour à l'ancienne version n'annule pas les migrations de base de données déjà appliquées.
 
@@ -123,11 +123,6 @@ Deux éléments restent gérés à la main sur le VPS :
 - **`.env` :** après modification, un déploiement doit être relancé.
 - **`deploy/nginx-vps.conf` :** sa copie demande les droits `sudo`, que `deploy` n'a pas (étape 4 du [déploiement manuel](02-runbook-deploiement.md)).
 
-## Compromission de la clé de déploiement
-
-1. Supprimer la ligne `github-actions` de `/home/deploy/.ssh/authorized_keys`.
-2. Générer une nouvelle clé et mettre à jour `SSH_PRIVATE_KEY`.
-3. Traiter le VPS comme compromis : `deploy` utilise Docker, ce qui donne accès à toute la machine et aux secrets.
 
 ## Dépannage
 
